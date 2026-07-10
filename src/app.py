@@ -9,11 +9,13 @@ lenguaje natural y devuelve la respuesta generada por CoreGuard Analytics.
 No se prioriza la interfaz visual (como sugiere el challenge): esto es
 una API mínima, fácil de probar con curl, Postman o una landing simple.
 """
+import time
 from fastapi import FastAPI
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 
 from agent import build_agent
+from logger import log_interaction
 
 app = FastAPI(
     title="CoreGuard Analytics API",
@@ -61,8 +63,16 @@ def health():
 @app.post("/preguntar")
 def preguntar(payload: Pregunta):
     executor = get_executor()
-    resultado = executor.invoke({"input": payload.pregunta})
-    return {"pregunta": payload.pregunta, "respuesta": resultado["output"]}
+    inicio = time.time()
+    try:
+        resultado = executor.invoke({"input": payload.pregunta})
+        duracion = time.time() - inicio
+        log_interaction(payload.pregunta, resultado["output"], duracion, canal="api")
+        return {"pregunta": payload.pregunta, "respuesta": resultado["output"]}
+    except Exception as e:
+        duracion = time.time() - inicio
+        log_interaction(payload.pregunta, "", duracion, canal="api", error=str(e))
+        raise
 
 
 if __name__ == "__main__":

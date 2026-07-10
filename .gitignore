@@ -3,6 +3,9 @@ __pycache__/
 venv/
 .venv/
 vectorstore/
+logs/
 *.log
 .env
 .DS_Store
+*.key
+*.pem
