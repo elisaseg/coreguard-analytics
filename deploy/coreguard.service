@@ -1,0 +1,24 @@
+[Unit]
+Description=CoreGuard Analytics - Agente de IA (Riesgo, Cumplimiento y Auditoria)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/coreguard-analytics/src
+Environment="OLLAMA_MODEL=gemma2:9b"
+Environment="OLLAMA_BASE_URL=http://localhost:11434"
+ExecStart=/home/ubuntu/coreguard-analytics/venv/bin/uvicorn app:app --host 0.0.0.0 --port 8000
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+
+# Instalación:
+#   sudo cp coreguard.service /etc/systemd/system/coreguard.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable coreguard
+#   sudo systemctl start coreguard
+#   sudo systemctl status coreguard
+#   journalctl -u coreguard -f   (para ver logs en vivo)
