@@ -63,14 +63,14 @@ Cuando una pregunta mezcla ambas fuentes (ej. *"¿alguna cuenta Nivel 1 superó 
 |---|---|
 | Orquestador | LangChain (`create_react_agent` + `AgentExecutor`) |
 | LLM (local) | Gemma 2 servido con **Ollama** — desarrollo local |
-| LLM (nube) | **Gemini 2.0 Flash** (Google, API gratuita) — recomendado en VMs con poca RAM |
+| LLM (nube) | **Gemini 3.5 Flash** (Google, API gratuita) |
 | Ingesta PDF | `PyPDFLoader` (pypdf) |
 | Embeddings | `sentence-transformers/all-MiniLM-L6-v2` (HuggingFace, local) |
 | Vector store | FAISS |
 | Análisis de datos | `create_pandas_dataframe_agent` (langchain-experimental) sobre Pandas |
 | Interfaz | Streamlit (chat) + API FastAPI/Uvicorn |
 | Trazabilidad | Logging propio en JSON Lines (`logs/interacciones.jsonl`) |
-| Infraestructura | Oracle Cloud Infrastructure — OCI Compute (+ Object Storage) |
+| Infraestructura | OCI Object Storage (documentos) + Streamlit Community Cloud (interfaz pública) |
 
 ## 📂 Estructura del repositorio
 
@@ -101,8 +101,6 @@ coreguard-analytics/
 ```
 
 ## ▶️ Ejecución local
-![App funcionando](docs/captura-app.png)
-![Error de capacidad OCI](docs/captura-error-oci.png)
 
 > **Nota:** este proyecto requiere **Python 3.11** (LangChain aún no es 100% compatible con versiones más nuevas como 3.13/3.14). Si tu compu tiene una versión distinta instalada, puedes tener ambas a la vez usando `py -3.11` (Windows) al crear el entorno virtual.
 
@@ -189,9 +187,12 @@ El proyecto **sigue siendo 100% compatible con OCI Compute** si se consigue capa
 
 ### App pública
 
-🔗 **URL:** *(https://coreguard-analytics-4fsvwjm2fbwztcb54z6xff.streamlit.app)*
+🔗 **URL:** https://coreguard-analytics-4fsvwjm2fbwztcb54z6xff.streamlit.app
 
-> 📸 **Evidencia de ejecución (Paso 8 del challenge):** agregar aquí: (1) captura de la app respondiendo en la URL pública, y (2) capturas de los errores de capacidad de OCI Compute como evidencia del intento de despliegue en esa VM.
+> 📸 **Evidencia de ejecución (Paso 8 del challenge):**
+
+![App funcionando](docs/captura-app.png)
+![Error de capacidad OCI](docs/captura-error-oci.png)
 
 ### Pasos para desplegar (Object Storage + Streamlit Cloud)
 
