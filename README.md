@@ -101,6 +101,8 @@ coreguard-analytics/
 ```
 
 ## ▶️ Ejecución local
+![App funcionando](docs/captura-app.png)
+![Error de capacidad OCI](docs/captura-error-oci.png)
 
 > **Nota:** este proyecto requiere **Python 3.11** (LangChain aún no es 100% compatible con versiones más nuevas como 3.13/3.14). Si tu compu tiene una versión distinta instalada, puedes tener ambas a la vez usando `py -3.11` (Windows) al crear el entorno virtual.
 
@@ -171,41 +173,63 @@ curl -X POST http://localhost:8000/preguntar \
 **Pregunta:** *"¿Cuántas cuentas tienen una alerta de fraude activa?"*
 > **CoreGuard:** Hay 16 cuentas con una alerta de fraude activa. Se recomienda revisar las transacciones de estas cuentas para determinar la naturaleza del fraude y tomar medidas correctivas según el protocolo establecido en el manual de cumplimiento.
 
-## ☁️ Despliegue en OCI (Compute + Object Storage)
+## ☁️ Despliegue en la nube
 
-Este proyecto usa dos servicios del ecosistema de OCI (cumpliendo el requisito de "al menos un servicio de OCI"):
+Este proyecto usa **OCI Object Storage** como el servicio del ecosistema de OCI utilizado en el despliegue (cumpliendo el requisito de "usar al menos un servicio de OCI"), y la interfaz pública corre en **Streamlit Community Cloud**, conectada a **Gemini** como LLM.
 
-- **OCI Compute** (`VM.Standard.E2.1.Micro`, Always Free, sin necesidad de actualizar la cuenta) — aquí corre la API/interfaz del agente.
-- **OCI Object Storage** — aquí se guardan el PDF y el CSV originales.
+### Por qué esta combinación
 
-> **Sobre el LLM en la nube:** la VM gratuita `E2.1.Micro` tiene solo 1GB de RAM, insuficiente para correr Ollama+Gemma. Por eso, para el despliegue en OCI se usa **Gemini** (`LLM_PROVIDER=gemini`), que corre en los servidores de Google — la VM de Oracle solo necesita fuerza para el índice RAG y la API, que sí caben en 1GB.
+Se intentó desplegar también en **OCI Compute** (`VM.Standard.E2.1.Micro` y `VM.Standard.A1.Flex`, ambos shapes Always Free), pero Oracle devolvió repetidamente el error `Out of capacity for shape ... in availability domain AD-1` al crear la instancia — un problema de disponibilidad de la capa gratuita ampliamente documentado por otros usuarios, no relacionado con la configuración del proyecto. Se hicieron múltiples intentos con ambos shapes disponibles sin éxito (ver capturas de evidencia abajo). Ante la limitación de tiempo de entrega, se optó por una arquitectura híbrida:
 
-### Pasos
+- **OCI Object Storage** (sí funcionó): aquí se alojan `politicas_cumplimiento.pdf` y `transacciones.csv`, el `setup_oci.sh` los descarga desde ahí durante la instalación.
+- **Streamlit Community Cloud** (gratis, sin tarjeta): aquí corre la interfaz pública del agente, ya que no requiere una VM propia.
+- **Gemini** en vez de Ollama+Gemma para el LLM en la nube, dado que ni la VM de OCI (1GB RAM) ni Streamlit Cloud tienen recursos para correr un modelo local de varios GB.
 
-1. Sube `politicas_cumplimiento.pdf` y `transacciones.csv` a un bucket de **OCI Object Storage** (Storage → Buckets → Create Bucket → Upload).
-2. Crea una instancia **Compute** gratuita: shape `VM.Standard.E2.1.Micro`, imagen Ubuntu 22.04.
-3. Abre el puerto **8501** (Streamlit) o **8000** (API) en la lista de seguridad de la subred (Security List / Network Security Group).
-4. Conéctate por SSH y clona el repositorio.
-5. Configura las variables de entorno para usar Gemini:
+El proyecto **sigue siendo 100% compatible con OCI Compute** si se consigue capacidad disponible más adelante — el script `deploy/setup_oci.sh` y el servicio `deploy/coreguard.service` están listos para usarse tal cual en cuanto Oracle libere una instancia.
+
+### App pública
+
+🔗 **URL:** *(https://coreguard-analytics-4fsvwjm2fbwztcb54z6xff.streamlit.app)*
+
+> 📸 **Evidencia de ejecución (Paso 8 del challenge):** agregar aquí: (1) captura de la app respondiendo en la URL pública, y (2) capturas de los errores de capacidad de OCI Compute como evidencia del intento de despliegue en esa VM.
+
+### Pasos para desplegar (Object Storage + Streamlit Cloud)
+
+1. Sube `politicas_cumplimiento.pdf` y `transacciones.csv` a un bucket de **OCI Object Storage** (Storage → Buckets → Create Bucket → Upload), y hazlo público para poder descargar los archivos desde fuera de OCI.
+2. En **share.streamlit.io**, conecta tu cuenta de GitHub y crea una nueva app:
+   - Repository: tu fork de este repo
+   - Branch: `main`
+   - Main file path: `src/streamlit_app.py`
+3. En "Advanced settings" → "Secrets", configura:
+   ```toml
+   GOOGLE_API_KEY = "tu_api_key_de_gemini"
+   LLM_PROVIDER = "gemini"
+   GEMINI_MODEL = "gemini-3.5-flash"
+   ```
+4. Dale a "Deploy" y espera unos minutos.
+
+### Pasos para desplegar en OCI Compute (cuando haya capacidad disponible)
+
+1. Crea una instancia **Compute** gratuita: shape `VM.Standard.E2.1.Micro` o `VM.Standard.A1.Flex`, imagen Ubuntu 22.04.
+2. Abre el puerto **8501** (Streamlit) en la lista de seguridad de la subred (Security List / Network Security Group).
+3. Conéctate por SSH y clona el repositorio.
+4. Configura tu API key de Gemini:
    ```bash
-   export LLM_PROVIDER=gemini
    export GOOGLE_API_KEY=tu_api_key_aqui
    ```
-6. Ejecuta el script de instalación:
+5. Ejecuta el script de instalación (descarga los documentos desde Object Storage, instala dependencias y construye el índice RAG):
    ```bash
    cd coreguard-analytics/deploy
    chmod +x setup_oci.sh
    ./setup_oci.sh
    ```
-7. Levanta la interfaz de Streamlit (más fácil de mostrar en un video/captura de evidencia):
+6. Levanta la interfaz:
    ```bash
    cd ../src
    nohup venv/bin/streamlit run streamlit_app.py --server.port 8501 --server.address 0.0.0.0 > ../coreguard.log 2>&1 &
    ```
-8. Verifica el acceso público en `http://<IP_PUBLICA_OCI>:8501`
-8. Verifica el acceso público en `http://<IP_PUBLICA_OCI>:8501`
-
-> 📸 **Captura de la aplicación funcionando en OCI:** *(agregar aquí el screenshot o video una vez desplegado — requisito del Paso 8 del challenge: "Registrar ejecución del proyecto")*
+   O instala el servicio `systemd` incluido en `deploy/coreguard.service` para que quede corriendo permanentemente.
+7. Verifica el acceso público en `http://<IP_PUBLICA_OCI>:8501`
 
 ## 📋 Registro de ejecución (trazabilidad)
 
