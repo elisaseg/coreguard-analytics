@@ -11,7 +11,17 @@ Ejecutar con:
     streamlit run streamlit_app.py
 """
 import time
+import os
 import streamlit as st
+
+# En Streamlit Community Cloud, las claves (GOOGLE_API_KEY, LLM_PROVIDER) se configuran
+# en Settings > Secrets del dashboard, no como variables de entorno del sistema. Este
+# bloque las copia a os.environ ANTES de importar agent.py, que es quien las lee con
+# os.getenv() -- así el mismo código funciona igual en local (con `set`/`export`) y en
+# Streamlit Cloud (con Secrets).
+for _key in ("GOOGLE_API_KEY", "LLM_PROVIDER"):
+    if _key in st.secrets:
+        os.environ[_key] = st.secrets[_key]
 
 from agent import build_agent
 from logger import log_interaction, log_feedback
